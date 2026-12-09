@@ -32,6 +32,18 @@ The supported tools are:
 - **`pnpm`** — pnpm, in the `devEngines.packageManager` field of `package.json` with `pnpm-lock.yaml` updated to match, or in the `packageManager` field if that's not set. It defaults to the newest release of the major version already in `package.json`, and also supports the `latest` tag, the version pnpm marks as latest on npm. A version with only a major, or a major and minor, such as `10` or `10.18`, bumps to the newest release matching it. Its versions are looked up in the npm registry, where pnpm is installed from.
 - **`sdkman <candidate>`** — a [SDKMAN!](https://sdkman.io/) candidate in `.sdkmanrc`, where `<candidate>` is `java`, pinned to an [Eclipse Temurin](https://adoptium.net/temurin/) identifier such as `25.0.5.1+2-tem`, with the pull request linking to its release notes on the Adoptium website. Java from any other vendor isn't supported. Its identifiers are looked up in SDKMAN's list for Linux x64. It defaults to the newest release of the major version already in `.sdkmanrc`, such as `25.0.5.0+8-tem` to `25.0.5.1+2-tem`, since a JDK is usually kept on an LTS release on purpose, and also supports the `latest` tag, the newest release of any major version. A version, such as `27` or `25.0.5`, bumps to the newest release matching it. Without a candidate, `sdkman` checks every candidate in `.sdkmanrc` against the newest release of its major version instead, warning about any candidate it doesn't support, such as `gradle`, `maven`, or Java from another vendor, and showing the ones already up to date, then asks once whether to open a pull request for each outdated candidate.
 
+## Developing
+
+Run the tests with coverage:
+
+```sh
+cargo tarpaulin
+```
+
+Every file needs 100% coverage, except those you choose to exclude under `exclude-files` in `tarpaulin.toml`.
+
+When the pre-commit hook fixes files, it stops the commit so you can review the fixes. Re-stage the changed files and commit again.
+
 ## License
 
 This project is licensed under the [MIT License](./LICENSE).
