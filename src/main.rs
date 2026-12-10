@@ -2,7 +2,6 @@
 
 use std::io::IsTerminal;
 
-#[cfg(not(tarpaulin_include))]
 fn main() {
     let matches = command().get_matches();
 
@@ -77,7 +76,6 @@ fn main() {
 }
 
 /// Returns the command-line interface of Bumpster.
-#[cfg(not(tarpaulin_include))]
 fn command() -> clap::Command {
     let target_arg = |tags: &'static [&'static str], default: &str| {
         clap::Arg::new("target").value_name("VERSION").help(format!(
@@ -162,21 +160,18 @@ fn command() -> clap::Command {
 
 /// Returns the target to bump to, given as a version or a tag of it, or `None`
 /// if not given, leaving the tool to decide what to bump to.
-#[cfg(not(tarpaulin_include))]
 fn target(matches: &clap::ArgMatches) -> Option<&str> {
     matches.get_one::<String>("target").map(String::as_str)
 }
 
 /// Returns whether the bump is made without asking to confirm it, given as
 /// the yes flag.
-#[cfg(not(tarpaulin_include))]
 fn yes(matches: &clap::ArgMatches) -> bool {
     matches.get_flag("yes")
 }
 
 /// Returns the options for committing a bump, given as the signoff and
 /// gpg-sign flags.
-#[cfg(not(tarpaulin_include))]
 fn commit_options(matches: &clap::ArgMatches) -> bumpster::CommitOptions {
     bumpster::CommitOptions {
         signoff: matches.get_flag("signoff"),
@@ -188,7 +183,6 @@ fn commit_options(matches: &clap::ArgMatches) -> bumpster::CommitOptions {
 /// change and, unless confirmation is skipped, asking whether to go ahead,
 /// then applying it and showing the URL of its pull request, saying whether it
 /// was opened or an already open one was updated.
-#[cfg(not(tarpaulin_include))]
 fn finish(
     change: &str,
     yes: bool,
@@ -205,7 +199,6 @@ fn finish(
 
 /// Bumps the dprint plugin with the given short name to the target given in
 /// the arguments.
-#[cfg(not(tarpaulin_include))]
 fn bump_dprint_plugin(plugin: &str, matches: &clap::ArgMatches) -> anyhow::Result<()> {
     let (_, plugin) = bumpster::dprint::PLUGINS
         .iter()
@@ -222,7 +215,6 @@ fn bump_dprint_plugin(plugin: &str, matches: &clap::ArgMatches) -> anyhow::Resul
 
 /// Bumps the SDKMAN! candidate with the given key to the target given in the
 /// arguments.
-#[cfg(not(tarpaulin_include))]
 fn bump_sdkman_candidate(candidate: &str, matches: &clap::ArgMatches) -> anyhow::Result<()> {
     let candidate = bumpster::sdkman::CANDIDATES
         .iter()
@@ -248,7 +240,6 @@ fn bump_sdkman_candidate(candidate: &str, matches: &clap::ArgMatches) -> anyhow:
 /// to date instead, or that there's nothing else to bump if anything was
 /// skipped, so a warning isn't followed by a claim that everything is up to
 /// date.
-#[cfg(not(tarpaulin_include))]
 fn finish_all(
     outdated: bumpster::Outdated<bumpster::all::Bump>,
     up_to_date: &str,
@@ -285,7 +276,6 @@ fn finish_all(
 /// the default answer, unless confirmation is skipped.
 ///
 /// Returns an error if there's no terminal to ask on.
-#[cfg(not(tarpaulin_include))]
 fn confirm(question: &str, yes: bool) -> anyhow::Result<bool> {
     if yes {
         return Ok(true);
@@ -300,7 +290,6 @@ fn confirm(question: &str, yes: bool) -> anyhow::Result<bool> {
 
 /// Shows the URL of the pull request of a bump, saying whether it was opened
 /// or an already open one was updated.
-#[cfg(not(tarpaulin_include))]
 fn show(pull_request: &bumpster::PullRequest) {
     if pull_request.opened {
         println!("opened {}", pull_request.url);

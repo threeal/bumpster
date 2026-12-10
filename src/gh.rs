@@ -3,8 +3,6 @@
 //! These run real `gh` commands, so they are excluded from coverage instead of
 //! being tested against GitHub.
 
-#![cfg(not(tarpaulin_include))]
-
 use crate::command::run;
 use anyhow::Result;
 

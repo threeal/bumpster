@@ -1,8 +1,12 @@
 //! Bumping the version of Go in the `go` directive of a `go.mod` file.
 
-use crate::git;
-use crate::tool::{self, Edit, PullRequest};
+mod io;
+
+use crate::tool::{self, Edit};
 use anyhow::{Context, Result, bail};
+
+pub(crate) use io::find_outdated;
+pub use io::prepare;
 
 /// The tags that Go can be bumped to instead of a version.
 pub const TAGS: [&str; 1] = ["latest"];
@@ -10,101 +14,11 @@ pub const TAGS: [&str; 1] = ["latest"];
 /// A bump of Go, prepared up to the edit of `go.mod` that it makes.
 pub struct Bump {
     /// The version that Go is bumped to.
-    #[cfg_attr(tarpaulin_include, allow(dead_code))] // Read only by `apply` and `refresh`.
     version: String,
     /// The edit of `go.mod`.
     edit: Edit,
     /// The default branch that the bump's pull request targets.
-    #[cfg_attr(tarpaulin_include, allow(dead_code))] // Read only by `apply`.
     base: String,
-}
-
-/// Prepares a bump of Go in the `go` directive of `go.mod` to the given
-/// target, which is either a version or one of [`TAGS`], without changing
-/// anything yet.
-///
-/// A version with only a major, or a major and minor, such as `1` or `1.28`,
-/// is resolved to the newest stable release matching it.
-///
-/// If no target is given, Go is bumped to the newest patch release of the
-/// minor version it's already on in `go.mod`, since the `go` directive is also
-/// the minimum Go version every user of the module needs, so raising the minor
-/// version is left to be asked for.
-///
-/// If the repository is not on its default branch or its working tree is not
-/// clean, it asks whether to switch to the default branch or discard the
-/// changes first, unless `yes` is set.
-///
-/// Returns `None`, showing that Go is up to date, if it's already at the
-/// version the target resolves to.
-///
-/// # Errors
-///
-/// Returns an error if the repository is not ready for the bump, if the
-/// target is not a released version or a known tag, or if Go can't be bumped
-/// to it, such as when it's already at a newer version.
-#[cfg(not(tarpaulin_include))] // Sends requests, so it is not unit tested.
-pub fn prepare(target: Option<&str>, yes: bool) -> Result<Option<Bump>> {
-    println!("checking that the repository is ready");
-    let base = tool::prepare_repository(yes)?;
-    tool::check_paths(&["go.mod"])?;
-    let go_mod = tool::read("go.mod")?;
-    let version = match target {
-        Some(target) => resolve_version(target)?,
-        None => resolve_version(&current_minor(&go_mod)?)?,
-    };
-    let current = current_version(&go_mod)?;
-    if tool::compare_versions(&version, current).is_eq() {
-        println!("Go is up to date at version {current}");
-        return Ok(None);
-    }
-    Bump::new(&go_mod, version, base).map(Some)
-}
-
-/// Finds whether Go in the given `go.mod` file is behind the newest patch
-/// release of the minor version it's already on, showing it if it's already
-/// up to date.
-///
-/// Returns a bump of it to that release, with a pull request against the given
-/// base branch, or `None` if it's up to date or if `go.mod` has no `go`
-/// directive.
-///
-/// # Errors
-///
-/// Returns an error if the version of Go can't be read or resolved.
-#[cfg(not(tarpaulin_include))] // Sends requests, so it is not unit tested.
-pub(crate) fn find_outdated(go_mod: &str, base: &str) -> Result<Option<Bump>> {
-    if !declares_go(go_mod) {
-        return Ok(None);
-    }
-    let current = current_version(go_mod)?;
-    let version = resolve_version(&current_minor(go_mod)?)?;
-    if tool::compare_versions(&version, current).is_le() {
-        println!("Go is up to date at version {current}");
-        return Ok(None);
-    }
-    Bump::new(go_mod, version, base.to_string()).map(Some)
-}
-
-/// Resolves the target of a bump to the version to bump Go to, where the
-/// target is a version, a version with only a major or a major and minor, or
-/// one of [`TAGS`].
-#[cfg(not(tarpaulin_include))] // Sends requests, so it is not unit tested.
-fn resolve_version(target: &str) -> Result<String> {
-    if tool::is_partial_version(target) {
-        println!("finding the newest {target}.x version of Go");
-        let version = newest_version(&fetch_releases()?, target)?;
-        println!("found Go {version}");
-        return Ok(version);
-    }
-
-    tool::resolve_target(
-        "Go",
-        target,
-        &TAGS,
-        |version| check_released(&fetch_releases()?, version),
-        |_| latest_version(&fetch_releases()?),
-    )
 }
 
 impl Bump {
@@ -119,26 +33,6 @@ impl Bump {
         })
     }
 
-    /// Prepares the bump again from the latest default branch, editing
-    /// `go.mod` as it is there, so a bump made after another one starts from
-    /// the default branch rather than the branch of the one before.
-    ///
-    /// If the repository is not on its default branch or its working tree is
-    /// not clean, it asks whether to switch to the default branch or discard
-    /// the changes first, unless `yes` is set.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the repository is not ready for the bump, or if Go
-    /// can no longer be bumped to the version.
-    #[cfg(not(tarpaulin_include))] // Runs commands, so it is not unit tested.
-    pub fn refresh(self, yes: bool) -> Result<Self> {
-        println!("checking that the repository is ready");
-        let base = tool::prepare_repository(yes)?;
-        tool::check_paths(&["go.mod"])?;
-        Self::new(&tool::read("go.mod")?, self.version, base)
-    }
-
     /// Returns the change that the bump makes, naming the directive and file
     /// it edits along with the values it changes from and to.
     #[must_use]
@@ -146,40 +40,6 @@ impl Bump {
         format!(
             "go directive in go.mod: {} -> {}",
             self.edit.from, self.edit.to
-        )
-    }
-
-    /// Applies the bump, then commits the change to a new branch, pushes it,
-    /// and opens a pull request for it, or updates the one already open.
-    ///
-    /// Returns the pull request, which is the one already open for the bump if
-    /// there is one.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if any step of it fails.
-    #[cfg(not(tarpaulin_include))] // Runs commands, so it is not unit tested.
-    pub fn apply(self, options: tool::CommitOptions) -> Result<PullRequest> {
-        let branch = tool::branch_name("go", &self.version);
-        println!("creating branch {branch}");
-        git::create_branch(&branch)?;
-        println!("updating {}", self.change());
-        tool::write("go.mod", &self.edit.content)?;
-        println!("committing go.mod");
-        git::commit(
-            &tool::commit_message("Go", &self.version),
-            &["go.mod"],
-            options,
-        )?;
-        println!("pushing {branch} to origin");
-        git::push(&branch)?;
-
-        tool::open_or_update_pull_request(
-            &branch,
-            &self.base,
-            "Go",
-            &self.version,
-            &release_url(&self.version),
         )
     }
 }
@@ -266,18 +126,6 @@ fn current_version(go_mod: &str) -> Result<&str> {
 fn current_minor(go_mod: &str) -> Result<String> {
     let current = current_version(go_mod)?;
     Ok(current.split('.').take(2).collect::<Vec<_>>().join("."))
-}
-
-/// Fetches the list of Go releases, listing every release from the newest,
-/// including unstable ones and those no longer supported.
-#[cfg(not(tarpaulin_include))] // Sends a request, so it is not unit tested.
-fn fetch_releases() -> Result<String> {
-    let url = "https://go.dev/dl/?mode=json&include=all";
-    tool::http_agent()
-        .get(url)
-        .call()
-        .and_then(|mut response| response.body_mut().read_to_string())
-        .with_context(|| format!("failed to request {url}"))
 }
 
 /// Parses the list of Go releases.

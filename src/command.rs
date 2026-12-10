@@ -3,8 +3,6 @@
 //! These run real commands, so they are excluded from coverage instead of
 //! being tested.
 
-#![cfg(not(tarpaulin_include))]
-
 use anyhow::{Context, Result, bail};
 use std::process::Command;
 

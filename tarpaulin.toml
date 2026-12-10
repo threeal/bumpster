@@ -1,3 +1,17 @@
 [coverage]
 engine = "Llvm"
+exclude-files = [
+  "src/all/io.rs",
+  "src/command.rs",
+  "src/dprint/io.rs",
+  "src/gh.rs",
+  "src/git.rs",
+  "src/go/io.rs",
+  "src/main.rs",
+  "src/node/io.rs",
+  "src/pnpm/io.rs",
+  "src/prompt/io.rs",
+  "src/sdkman/io.rs",
+  "src/tool/io.rs",
+]
 fail-under = 100
