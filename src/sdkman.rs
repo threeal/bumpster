@@ -220,8 +220,7 @@ fn current_identifier<'a>(sdkmanrc: &'a str, candidate: &Candidate) -> Result<Id
     let values: Vec<&str> = sdkmanrc
         .lines()
         .filter_map(entry)
-        .filter(|(entry_key, _)| *entry_key == key)
-        .map(|(_, value)| value)
+        .filter_map(|(entry_key, value)| (entry_key == key).then_some(value))
         .collect();
     let count = values.len();
     let [value] = values[..] else {
