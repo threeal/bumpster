@@ -3,8 +3,6 @@
 //! These run real `git` commands, so they are excluded from coverage instead
 //! of being tested with throwaway repositories.
 
-#![cfg(not(tarpaulin_include))]
-
 use crate::command::run;
 use crate::tool::CommitOptions;
 use anyhow::Result;
