@@ -5,6 +5,7 @@ categories = ["command-line-utilities", "development-tools"]
 edition = "2024"
 keywords = ["bump", "dependencies", "pull-request", "version"]
 license = "MIT"
+publish = false
 repository = "https://github.com/threeal/bumpster"
 rust-version = "1.100"
 description = "Bump tool versions that Dependabot can't, in PRs authored by you"
