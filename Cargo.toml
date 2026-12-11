@@ -15,6 +15,9 @@ clap = "4.6.7"
 serde_json = "1.0.154"
 ureq = "3.5.0"
 
+[lints.cargo]
+default = "deny"
+
 [lints.clippy]
 pedantic = "warn"
 nursery = "warn"
