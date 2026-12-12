@@ -285,7 +285,7 @@ mod tests {
     fn find_no_plugins() {
         let found = find_plugins(r#"{ "plugins": [] }"#);
         assert!(found.supported.is_empty());
-        assert!(found.unsupported.is_empty());
+        assert_eq!(found.unsupported, [] as [&str; 0]);
     }
 
     #[test]

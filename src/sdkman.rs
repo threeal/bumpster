@@ -510,7 +510,7 @@ mod tests {
     fn find_no_candidates() {
         let found = find_candidates("# nothing pinned\n\n");
         assert!(found.supported.is_empty());
-        assert!(found.unsupported.is_empty());
+        assert_eq!(found.unsupported, [] as [(&str, &str); 0]);
     }
 
     #[test]
