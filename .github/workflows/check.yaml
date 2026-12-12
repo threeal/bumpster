@@ -54,8 +54,8 @@ jobs:
       - name: Document
         run: cargo doc --no-deps
 
-  package:
-    name: Package
+  build:
+    name: Build
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout
@@ -64,5 +64,5 @@ jobs:
       - name: Install toolchain
         run: rustup install
 
-      - name: Package
-        run: cargo package
+      - name: Build
+        run: cargo build
