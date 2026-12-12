@@ -1,0 +1,55 @@
+name: Release
+on:
+  push:
+    tags: ["**"]
+jobs:
+  draft:
+    name: Draft
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Check version
+        run: |
+          VERSION=$(yq -p toml -oy '.package.version' Cargo.toml)
+          echo "$VERSION"
+          test "${GITHUB_REF_NAME#v}" = "$VERSION"
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --generate-notes
+
+  build:
+    name: Build
+    needs: draft
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-26]
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Install toolchain
+        run: rustup install
+
+      - name: Build
+        run: cargo install --path . --root dist --locked
+
+      - name: Archive binaries
+        run: |
+          NAME=$(yq -p toml -oy '.package.name' Cargo.toml)
+          TARGET=$(rustc --print host-tuple)
+          tar -czf "$NAME-$TARGET.tar.gz" -C dist/bin .
+
+      - name: Upload binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" *.tar.gz --clobber

@@ -4,7 +4,15 @@ A command-line tool for bumping tool versions that Dependabot can't, such as Go,
 
 ## Installation
 
-Bumpster is built from source, so install [Rust](https://rustup.rs/) first. Then, from the root of a clone of this repository, run:
+Download the archive for your platform from the [latest release](https://github.com/threeal/bumpster/releases/latest), either `bumpster-x86_64-unknown-linux-gnu.tar.gz` for Linux x86_64 or `bumpster-aarch64-apple-darwin.tar.gz` for macOS arm64, and extract the `bumpster` command from it into a directory on your `PATH`, such as `~/.local/bin`:
+
+```sh
+tar -xzf bumpster-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/bin
+```
+
+To update it, do the same with the archive from a newer release.
+
+On other platforms, or to run unreleased changes, build it from source instead. Install [Rust](https://rustup.rs/) first, then, from the root of a clone of this repository, run:
 
 ```sh
 cargo install --path .
