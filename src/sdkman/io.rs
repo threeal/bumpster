@@ -195,14 +195,15 @@ impl Bump<'_> {
     /// Returns an error if any step of it fails.
     pub fn apply(self, options: tool::CommitOptions) -> Result<PullRequest> {
         let candidate = self.candidate;
-        let branch = tool::branch_name(candidate.key, &self.identifier);
+        let dir = git::prefix()?;
+        let branch = tool::branch_name(&dir, candidate.key, &self.identifier);
         println!("creating branch {branch}");
         git::create_branch(&branch)?;
         println!("updating {}", self.change());
         tool::write(".sdkmanrc", &self.edit.content)?;
         println!("committing .sdkmanrc");
         git::commit(
-            &tool::commit_message(candidate.name, &self.identifier),
+            &tool::commit_message(&dir, candidate.name, &self.identifier),
             &[".sdkmanrc"],
             options,
         )?;
@@ -215,6 +216,7 @@ impl Bump<'_> {
         tool::open_or_update_pull_request(
             &branch,
             &self.base,
+            &dir,
             candidate.name,
             &self.identifier,
             &release_url,

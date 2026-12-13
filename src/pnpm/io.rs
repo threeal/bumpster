@@ -148,7 +148,8 @@ impl Bump {
     /// Returns an error if any step of it fails.
     pub fn apply(self, options: tool::CommitOptions) -> Result<PullRequest> {
         let paths = self.field.paths();
-        let branch = tool::branch_name("pnpm", &self.version);
+        let dir = git::prefix()?;
+        let branch = tool::branch_name(&dir, "pnpm", &self.version);
         println!("creating branch {branch}");
         git::create_branch(&branch)?;
         println!("updating {}", self.change());
@@ -158,13 +159,18 @@ impl Bump {
             command::run("pnpm", &["install", "--lockfile-only"])?;
         }
         println!("committing {}", paths.join(" and "));
-        git::commit(&tool::commit_message("pnpm", &self.version), paths, options)?;
+        git::commit(
+            &tool::commit_message(&dir, "pnpm", &self.version),
+            paths,
+            options,
+        )?;
         println!("pushing {branch} to origin");
         git::push(&branch)?;
 
         tool::open_or_update_pull_request(
             &branch,
             &self.base,
+            &dir,
             "pnpm",
             &self.version,
             &tool::release_url("pnpm/pnpm", "v", &self.version),

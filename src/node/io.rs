@@ -135,7 +135,8 @@ impl Bump {
     ///
     /// Returns an error if any step of it fails.
     pub fn apply(self, options: tool::CommitOptions) -> Result<PullRequest> {
-        let branch = tool::branch_name("node", &self.version);
+        let dir = git::prefix()?;
+        let branch = tool::branch_name(&dir, "node", &self.version);
         println!("creating branch {branch}");
         git::create_branch(&branch)?;
         println!("updating {}", self.change());
@@ -149,7 +150,7 @@ impl Bump {
         };
         println!("committing {}", paths.join(" and "));
         git::commit(
-            &tool::commit_message("Node.js", &self.version),
+            &tool::commit_message(&dir, "Node.js", &self.version),
             paths,
             options,
         )?;
@@ -159,6 +160,7 @@ impl Bump {
         tool::open_or_update_pull_request(
             &branch,
             &self.base,
+            &dir,
             "Node.js",
             &self.version,
             &tool::release_url("nodejs/node", "v", &self.version),

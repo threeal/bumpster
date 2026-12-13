@@ -6,8 +6,8 @@ use anyhow::{Result, bail};
 use std::cmp::Ordering;
 
 pub use io::{
-    check_paths, check_release, http_agent, latest_release, open_or_update_pull_request,
-    prepare_repository, read, read_if_exists, resolve_target, write,
+    check_paths, check_release, enter_project, http_agent, latest_release,
+    open_or_update_pull_request, prepare_repository, read, read_if_exists, resolve_target, write,
 };
 
 /// Returns whether the target of a bump is a plain version rather than a tag.
@@ -76,16 +76,65 @@ pub fn compare_versions(a: &str, b: &str) -> Ordering {
         .unwrap_or(Ordering::Equal)
 }
 
-/// Returns the name of the branch for bumping a tool to the given version.
-#[must_use]
-pub fn branch_name(id: &str, version: &str) -> String {
-    format!("bump-{id}-{version}")
+/// Returns the path of a project directory relative to the git root, given
+/// relative to the git root, with `.` and empty parts dropped and `..` parts
+/// resolved, so it's empty for the root itself.
+///
+/// Returns an error if the directory is absolute or leads outside the
+/// repository.
+pub fn normalize_dir(dir: &str) -> Result<String> {
+    use std::path::Component;
+
+    let mut parts = Vec::new();
+    for component in std::path::Path::new(dir).components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_string_lossy()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if parts.pop().is_none() {
+                    bail!("{dir} is outside the repository");
+                }
+            }
+            Component::RootDir | Component::Prefix(_) => {
+                bail!("{dir} is not relative to the git root");
+            }
+        }
+    }
+    Ok(parts.join("/"))
 }
 
-/// Returns the commit message for bumping a tool to the given version.
+/// Returns where a project is, to follow the name of a tool bumped in it,
+/// such as ` in web` for the given directory relative to the git root, with
+/// the directory wrapped in `quote`, or nothing for the root.
+fn location(dir: &str, quote: &str) -> String {
+    if dir.is_empty() {
+        String::new()
+    } else {
+        format!(" in {quote}{dir}{quote}")
+    }
+}
+
+/// Returns the name of the branch for bumping a tool to the given version in
+/// the project at the given directory relative to the git root, which is
+/// empty for the root.
+///
+/// The directory's `/` are replaced by `-`, since a branch named with a `/`
+/// can't exist next to a branch named as the part before it.
 #[must_use]
-pub fn commit_message(name: &str, version: &str) -> String {
-    format!("bump {name} to version {version}")
+pub fn branch_name(dir: &str, id: &str, version: &str) -> String {
+    if dir.is_empty() {
+        format!("bump-{id}-{version}")
+    } else {
+        format!("bump-{}-{id}-{version}", dir.replace('/', "-"))
+    }
+}
+
+/// Returns the commit message for bumping a tool to the given version in the
+/// project at the given directory relative to the git root, which is empty
+/// for the root.
+#[must_use]
+pub fn commit_message(dir: &str, name: &str, version: &str) -> String {
+    format!("bump {name}{} to version {version}", location(dir, ""))
 }
 
 /// The options for the commit of a bump, saying which of `git commit`'s
@@ -159,17 +208,23 @@ impl<T> Outdated<T> {
 }
 
 /// Returns the title of the pull request for bumping a tool to the given
-/// version.
+/// version in the project at the given directory relative to the git root,
+/// which is empty for the root.
 #[must_use]
-pub fn pull_request_title(name: &str, version: &str) -> String {
-    format!("Bump {name} to version {version}")
+pub fn pull_request_title(dir: &str, name: &str, version: &str) -> String {
+    format!("Bump {name}{} to version {version}", location(dir, "`"))
 }
 
 /// Returns the description of the pull request for bumping a tool to the
-/// given version, linking to the given URL of the version's release.
+/// given version in the project at the given directory relative to the git
+/// root, which is empty for the root, linking to the given URL of the
+/// version's release.
 #[must_use]
-pub fn pull_request_body(name: &str, version: &str, release_url: &str) -> String {
-    format!("This pull request bumps {name} to version [{version}]({release_url}).")
+pub fn pull_request_body(dir: &str, name: &str, version: &str, release_url: &str) -> String {
+    format!(
+        "This pull request bumps {name}{} to version [{version}]({release_url}).",
+        location(dir, "`")
+    )
 }
 
 /// Returns the URL of the release of the given version in the given GitHub
@@ -262,18 +317,52 @@ mod tests {
     }
 
     #[test]
-    fn format_output() {
-        assert_eq!(branch_name("node", "24.22.1"), "bump-node-24.22.1");
+    fn normalize_dir_valid() {
+        let cases = [
+            ("", ""),
+            (".", ""),
+            ("web", "web"),
+            ("web/", "web"),
+            ("./web", "web"),
+            ("apps//web", "apps/web"),
+            ("apps/../web", "web"),
+            ("web/..", ""),
+        ];
+        for (dir, normalized) in cases {
+            assert_eq!(normalize_dir(dir).unwrap(), normalized, "{dir}");
+        }
+    }
+
+    #[test]
+    fn normalize_dir_invalid() {
         assert_eq!(
-            commit_message("Node.js", "24.22.1"),
+            normalize_dir("../web").unwrap_err().to_string(),
+            "../web is outside the repository"
+        );
+        assert_eq!(
+            normalize_dir("web/../..").unwrap_err().to_string(),
+            "web/../.. is outside the repository"
+        );
+        assert_eq!(
+            normalize_dir("/web").unwrap_err().to_string(),
+            "/web is not relative to the git root"
+        );
+    }
+
+    #[test]
+    fn format_output() {
+        assert_eq!(branch_name("", "node", "24.22.1"), "bump-node-24.22.1");
+        assert_eq!(
+            commit_message("", "Node.js", "24.22.1"),
             "bump Node.js to version 24.22.1"
         );
         assert_eq!(
-            pull_request_title("Node.js", "24.22.1"),
+            pull_request_title("", "Node.js", "24.22.1"),
             "Bump Node.js to version 24.22.1"
         );
         assert_eq!(
             pull_request_body(
+                "",
                 "Node.js",
                 "24.22.1",
                 "https://github.com/nodejs/node/releases/tag/v24.22.1"
@@ -283,6 +372,31 @@ mod tests {
         assert_eq!(
             release_url("nodejs/node", "v", "24.22.1"),
             "https://github.com/nodejs/node/releases/tag/v24.22.1"
+        );
+    }
+
+    #[test]
+    fn format_output_in_dir() {
+        assert_eq!(
+            branch_name("apps/web", "node", "24.22.1"),
+            "bump-apps-web-node-24.22.1"
+        );
+        assert_eq!(
+            commit_message("apps/web", "Node.js", "24.22.1"),
+            "bump Node.js in apps/web to version 24.22.1"
+        );
+        assert_eq!(
+            pull_request_title("apps/web", "Node.js", "24.22.1"),
+            "Bump Node.js in `apps/web` to version 24.22.1"
+        );
+        assert_eq!(
+            pull_request_body(
+                "apps/web",
+                "Node.js",
+                "24.22.1",
+                "https://github.com/nodejs/node/releases/tag/v24.22.1"
+            ),
+            "This pull request bumps Node.js in `apps/web` to version [24.22.1](https://github.com/nodejs/node/releases/tag/v24.22.1)."
         );
     }
 

@@ -135,14 +135,15 @@ impl Bump {
     ///
     /// Returns an error if any step of it fails.
     pub fn apply(self, options: tool::CommitOptions) -> Result<PullRequest> {
-        let branch = tool::branch_name("go", &self.version);
+        let dir = git::prefix()?;
+        let branch = tool::branch_name(&dir, "go", &self.version);
         println!("creating branch {branch}");
         git::create_branch(&branch)?;
         println!("updating {}", self.change());
         tool::write("go.mod", &self.edit.content)?;
         println!("committing go.mod");
         git::commit(
-            &tool::commit_message("Go", &self.version),
+            &tool::commit_message(&dir, "Go", &self.version),
             &["go.mod"],
             options,
         )?;
@@ -152,6 +153,7 @@ impl Bump {
         tool::open_or_update_pull_request(
             &branch,
             &self.base,
+            &dir,
             "Go",
             &self.version,
             &release_url(&self.version),

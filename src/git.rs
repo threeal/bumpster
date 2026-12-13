@@ -7,6 +7,18 @@ use crate::command::run;
 use crate::tool::CommitOptions;
 use anyhow::Result;
 
+/// Returns the path of the root of the current repository.
+pub fn root() -> Result<String> {
+    run("git", &["rev-parse", "--show-toplevel"])
+}
+
+/// Returns the path of the current directory relative to the root of the
+/// current repository, without a trailing slash, which is empty at the root.
+pub fn prefix() -> Result<String> {
+    let prefix = run("git", &["rev-parse", "--show-prefix"])?;
+    Ok(prefix.trim_end_matches('/').to_string())
+}
+
 /// Returns the name of the current branch.
 pub fn current_branch() -> Result<String> {
     run("git", &["branch", "--show-current"])
@@ -19,12 +31,12 @@ pub fn changes() -> Result<String> {
     run("git", &["status", "--short"])
 }
 
-/// Discards the changes in the working tree, by resetting tracked files,
-/// including staged changes, and removing untracked files, keeping ignored
-/// files.
+/// Discards the changes in the whole working tree, even from a subdirectory,
+/// by resetting tracked files, including staged changes, and removing
+/// untracked files, keeping ignored files.
 pub fn discard_changes() -> Result<()> {
     run("git", &["reset", "--hard"])?;
-    run("git", &["clean", "-fd"]).map(|_| ())
+    run("git", &["clean", "-fd", "--", ":/"]).map(|_| ())
 }
 
 /// Fast-forwards the current branch to the given branch of `origin`, failing

@@ -3,12 +3,28 @@
 //! tested.
 
 use super::{
-    PullRequest, check_tag, is_version, pull_request_body, pull_request_title, release_url,
-    release_version,
+    PullRequest, check_tag, is_version, normalize_dir, pull_request_body, pull_request_title,
+    release_url, release_version,
 };
 use crate::{gh, git, prompt};
 use anyhow::{Context, Result, bail};
 use std::io::IsTerminal;
+
+/// Enters the project at the given directory relative to the root of the
+/// current git repository, making it the current directory, so its tools are
+/// bumped there instead.
+///
+/// # Errors
+///
+/// Returns an error if not in a git repository, or if the directory leads
+/// outside the repository or isn't a directory.
+pub fn enter_project(dir: &str) -> Result<()> {
+    let path = std::path::Path::new(&git::root()?).join(normalize_dir(dir)?);
+    if !path.is_dir() {
+        bail!("{dir} is not a directory in the repository");
+    }
+    std::env::set_current_dir(&path).with_context(|| format!("failed to enter {}", path.display()))
+}
 
 /// Prepares the current repository for a bump, by first checking that `gh` is
 /// logged in to open the pull request, so nothing is discarded for a bump that
@@ -182,21 +198,24 @@ pub fn write(path: &str, content: &str) -> Result<()> {
     std::fs::write(path, content).with_context(|| format!("failed to write {path}"))
 }
 
-/// Opens the pull request for bumping a tool to the given version on the given
-/// branch against the given base branch, or updates the one already open
-/// there, linking to the given URL of the version's release.
+/// Opens the pull request for bumping a tool to the given version in the
+/// project at the given directory relative to the git root, which is empty
+/// for the root, on the given branch against the given base branch, or
+/// updates the one already open there, linking to the given URL of the
+/// version's release.
 ///
 /// An open pull request is given the same title, body, and base as opening one
 /// would, as the push already gave it the new commit.
 pub fn open_or_update_pull_request(
     branch: &str,
     base: &str,
+    dir: &str,
     name: &str,
     version: &str,
     release_url: &str,
 ) -> Result<PullRequest> {
-    let title = pull_request_title(name, version);
-    let body = pull_request_body(name, version, release_url);
+    let title = pull_request_title(dir, name, version);
+    let body = pull_request_body(dir, name, version, release_url);
     if let Some(url) = gh::find_pull_request(branch)? {
         println!("updating the pull request");
         gh::edit_pull_request(&url, base, &title, &body)?;
