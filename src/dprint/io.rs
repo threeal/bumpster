@@ -144,14 +144,15 @@ impl Bump<'_> {
     /// Returns an error if any step of it fails.
     pub fn apply(self, options: tool::CommitOptions) -> Result<PullRequest> {
         let plugin = self.plugin;
-        let branch = tool::branch_name(plugin.name, &self.version);
+        let dir = git::prefix()?;
+        let branch = tool::branch_name(&dir, plugin.name, &self.version);
         println!("creating branch {branch}");
         git::create_branch(&branch)?;
         println!("updating {}", self.change());
         tool::write("dprint.json", &self.edit.content)?;
         println!("committing dprint.json");
         git::commit(
-            &tool::commit_message(plugin.name, &self.version),
+            &tool::commit_message(&dir, plugin.name, &self.version),
             &["dprint.json"],
             options,
         )?;
@@ -161,6 +162,7 @@ impl Bump<'_> {
         tool::open_or_update_pull_request(
             &branch,
             &self.base,
+            &dir,
             plugin.name,
             &self.version,
             &tool::release_url(plugin.repository, plugin.tag_prefix, &self.version),

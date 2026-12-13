@@ -4,74 +4,83 @@ use std::io::IsTerminal;
 
 fn main() {
     let matches = command().get_matches();
-
-    let result =
-        match matches.subcommand() {
-            Some(("dprint", matches)) => matches.get_one::<String>("plugin").map_or_else(
-                || {
-                    bumpster::dprint::prepare_outdated(yes(matches)).and_then(|outdated| {
-                        finish_all(
-                            outdated.map(bumpster::all::Bump::Dprint),
-                            "every plugin is up to date",
-                            yes(matches),
-                            commit_options(matches),
-                        )
-                    })
-                },
-                |plugin| bump_dprint_plugin(plugin, matches),
-            ),
-            Some(("go", matches)) => {
-                bumpster::go::prepare(target(matches), yes(matches)).and_then(|bump| {
-                    bump.map_or(Ok(()), |bump| {
-                        finish(&bump.change(), yes(matches), || {
-                            bump.apply(commit_options(matches))
-                        })
-                    })
-                })
-            }
-            Some(("node", matches)) => bumpster::node::prepare(target(matches), yes(matches))
-                .and_then(|bump| {
-                    bump.map_or(Ok(()), |bump| {
-                        finish(&bump.change(), yes(matches), || {
-                            bump.apply(commit_options(matches))
-                        })
-                    })
-                }),
-            Some(("pnpm", matches)) => bumpster::pnpm::prepare(target(matches), yes(matches))
-                .and_then(|bump| {
-                    bump.map_or(Ok(()), |bump| {
-                        finish(&bump.change(), yes(matches), || {
-                            bump.apply(commit_options(matches))
-                        })
-                    })
-                }),
-            Some(("sdkman", matches)) => matches.get_one::<String>("candidate").map_or_else(
-                || {
-                    bumpster::sdkman::prepare_outdated(yes(matches)).and_then(|outdated| {
-                        finish_all(
-                            outdated.map(bumpster::all::Bump::Sdkman),
-                            "every candidate is up to date",
-                            yes(matches),
-                            commit_options(matches),
-                        )
-                    })
-                },
-                |candidate| bump_sdkman_candidate(candidate, matches),
-            ),
-            None => bumpster::all::prepare_outdated(yes(&matches)).and_then(|outdated| {
-                finish_all(
-                    outdated,
-                    "everything is up to date",
-                    yes(&matches),
-                    commit_options(&matches),
-                )
-            }),
-            Some((name, _)) => unreachable!("{name} is not a subcommand"),
-        };
+    let args = matches.subcommand().map_or(&matches, |(_, args)| args);
+    let result = dir(args)
+        .map_or(Ok(()), bumpster::enter_project)
+        .and_then(|()| bump(&matches));
 
     if let Err(err) = result {
         eprintln!("error: {err:#}");
         std::process::exit(1);
+    }
+}
+
+/// Bumps the tool given in the arguments, or every outdated one if none is
+/// given.
+fn bump(matches: &clap::ArgMatches) -> anyhow::Result<()> {
+    match matches.subcommand() {
+        Some(("dprint", matches)) => matches.get_one::<String>("plugin").map_or_else(
+            || {
+                bumpster::dprint::prepare_outdated(yes(matches)).and_then(|outdated| {
+                    finish_all(
+                        outdated.map(bumpster::all::Bump::Dprint),
+                        "every plugin is up to date",
+                        yes(matches),
+                        commit_options(matches),
+                    )
+                })
+            },
+            |plugin| bump_dprint_plugin(plugin, matches),
+        ),
+        Some(("go", matches)) => {
+            bumpster::go::prepare(target(matches), yes(matches)).and_then(|bump| {
+                bump.map_or(Ok(()), |bump| {
+                    finish(&bump.change(), yes(matches), || {
+                        bump.apply(commit_options(matches))
+                    })
+                })
+            })
+        }
+        Some(("node", matches)) => {
+            bumpster::node::prepare(target(matches), yes(matches)).and_then(|bump| {
+                bump.map_or(Ok(()), |bump| {
+                    finish(&bump.change(), yes(matches), || {
+                        bump.apply(commit_options(matches))
+                    })
+                })
+            })
+        }
+        Some(("pnpm", matches)) => {
+            bumpster::pnpm::prepare(target(matches), yes(matches)).and_then(|bump| {
+                bump.map_or(Ok(()), |bump| {
+                    finish(&bump.change(), yes(matches), || {
+                        bump.apply(commit_options(matches))
+                    })
+                })
+            })
+        }
+        Some(("sdkman", matches)) => matches.get_one::<String>("candidate").map_or_else(
+            || {
+                bumpster::sdkman::prepare_outdated(yes(matches)).and_then(|outdated| {
+                    finish_all(
+                        outdated.map(bumpster::all::Bump::Sdkman),
+                        "every candidate is up to date",
+                        yes(matches),
+                        commit_options(matches),
+                    )
+                })
+            },
+            |candidate| bump_sdkman_candidate(candidate, matches),
+        ),
+        None => bumpster::all::prepare_outdated(yes(matches)).and_then(|outdated| {
+            finish_all(
+                outdated,
+                "everything is up to date",
+                yes(matches),
+                commit_options(matches),
+            )
+        }),
+        Some((name, _)) => unreachable!("{name} is not a subcommand"),
     }
 }
 
@@ -83,6 +92,7 @@ fn command() -> clap::Command {
             tags.join(", ")
         ))
     };
+    let dir_arg = || clap::arg!(--dir <DIR> "The directory of the project to bump, relative to the git root. If not given, bumps the project at the current directory");
     let yes_arg = || clap::arg!(-y --yes "Answer yes to every question, including discarding uncommitted changes");
     let commit_args = || {
         [
@@ -94,6 +104,7 @@ fn command() -> clap::Command {
         .version(env!("CARGO_PKG_VERSION"))
         .about("Bump the version of a tool, or every outdated one, in the current repository")
         .args_conflicts_with_subcommands(true)
+        .arg(dir_arg())
         .arg(yes_arg())
         .args(commit_args())
         .subcommand(
@@ -108,6 +119,7 @@ fn command() -> clap::Command {
                     &bumpster::dprint::TAGS,
                     "the plugin's latest release (latest)",
                 ))
+                .arg(dir_arg())
                 .arg(yes_arg())
                 .args(commit_args()),
         )
@@ -118,6 +130,7 @@ fn command() -> clap::Command {
                     &bumpster::go::TAGS,
                     "the newest patch release of its current minor version",
                 ))
+                .arg(dir_arg())
                 .arg(yes_arg())
                 .args(commit_args()),
         )
@@ -128,6 +141,7 @@ fn command() -> clap::Command {
                     &bumpster::node::TAGS,
                     "the newest release of its current major version",
                 ))
+                .arg(dir_arg())
                 .arg(yes_arg())
                 .args(commit_args()),
         )
@@ -138,6 +152,7 @@ fn command() -> clap::Command {
                     &bumpster::pnpm::TAGS,
                     "the newest release of its current major version",
                 ))
+                .arg(dir_arg())
                 .arg(yes_arg())
                 .args(commit_args()),
         )
@@ -153,6 +168,7 @@ fn command() -> clap::Command {
                     &bumpster::sdkman::TAGS,
                     "the newest release of its current major version from the same vendor",
                 ))
+                .arg(dir_arg())
                 .arg(yes_arg())
                 .args(commit_args()),
         )
@@ -162,6 +178,12 @@ fn command() -> clap::Command {
 /// if not given, leaving the tool to decide what to bump to.
 fn target(matches: &clap::ArgMatches) -> Option<&str> {
     matches.get_one::<String>("target").map(String::as_str)
+}
+
+/// Returns the directory of the project to bump relative to the git root, or
+/// `None` if not given, leaving the project at the current directory.
+fn dir(matches: &clap::ArgMatches) -> Option<&str> {
+    matches.get_one::<String>("dir").map(String::as_str)
 }
 
 /// Returns whether the bump is made without asking to confirm it, given as
