@@ -4,10 +4,10 @@ A command-line tool for bumping tool versions that Dependabot can't, such as Go,
 
 ## Installation
 
-Download the archive for your platform from the [latest release](https://github.com/threeal/bumpster/releases/latest), either `bumpster-x86_64-unknown-linux-gnu.tar.gz` for Linux x86_64 or `bumpster-aarch64-apple-darwin.tar.gz` for macOS arm64, and extract the `bumpster` command from it into a directory on your `PATH`, such as `~/.local/bin`:
+Download the archive for your platform from the [latest release](https://github.com/threeal/bumpster/releases/latest), either `bumpster-x86_64-unknown-linux-musl.tar.gz` for Linux x86_64 or `bumpster-aarch64-apple-darwin.tar.gz` for macOS arm64, and extract the `bumpster` command from it into a directory on your `PATH`, such as `~/.local/bin`:
 
 ```sh
-tar -xzf bumpster-x86_64-unknown-linux-gnu.tar.gz -C ~/.local/bin
+tar -xzf bumpster-x86_64-unknown-linux-musl.tar.gz -C ~/.local/bin
 ```
 
 To update it, do the same with the archive from a newer release.
