@@ -10,10 +10,13 @@ pub use io::{
     open_or_update_pull_request, prepare_repository, read, read_if_exists, resolve_target, write,
 };
 
-/// Returns whether the target of a bump is a plain version rather than a tag.
+/// Returns whether the target of a bump is a plain version, which is numbers
+/// separated by dots, rather than a tag.
 #[must_use]
 pub fn is_version(target: &str) -> bool {
-    !target.is_empty() && target.chars().all(|c| c.is_ascii_digit() || c == '.')
+    target
+        .split('.')
+        .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// Returns whether a target is a plain version with only a major, or a major
@@ -405,7 +408,9 @@ mod tests {
         for target in ["24.22.1", "24", "0.6.0"] {
             assert!(is_version(target), "{target}");
         }
-        for target in ["", "latest", "lts", "v24.22.1", "24.x"] {
+        for target in [
+            "", ".", "24.", ".24", "1..2", "latest", "lts", "v24.22.1", "24.x",
+        ] {
             assert!(!is_version(target), "{target}");
         }
     }
@@ -415,7 +420,7 @@ mod tests {
         for target in ["24", "24.22"] {
             assert!(is_partial_version(target), "{target}");
         }
-        for target in ["24.22.1", "lts", ""] {
+        for target in ["24.22.1", "24.", "lts", ""] {
             assert!(!is_partial_version(target), "{target}");
         }
     }
