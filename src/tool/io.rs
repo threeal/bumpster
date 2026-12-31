@@ -205,7 +205,8 @@ pub fn write(path: &str, content: &str) -> Result<()> {
 /// version's release.
 ///
 /// An open pull request is given the same title, body, and base as opening one
-/// would, as the push already gave it the new commit.
+/// would, as the push already gave it the new commit. Either way, the
+/// logged-in user is assigned to it.
 pub fn open_or_update_pull_request(
     branch: &str,
     base: &str,

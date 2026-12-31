@@ -48,24 +48,44 @@ pub fn find_pull_request(branch: &str) -> Result<Option<String>> {
 }
 
 /// Edits the pull request at the given URL to target the given base branch
-/// with the given title and body.
+/// with the given title and body, assigning the logged-in user along with
+/// anyone already assigned.
 pub fn edit_pull_request(url: &str, base: &str, title: &str, body: &str) -> Result<()> {
     run(
         "gh",
         &[
-            "pr", "edit", url, "--base", base, "--title", title, "--body", body,
+            "pr",
+            "edit",
+            url,
+            "--base",
+            base,
+            "--title",
+            title,
+            "--body",
+            body,
+            "--add-assignee",
+            "@me",
         ],
     )
     .map(|_| ())
 }
 
 /// Opens a pull request for the current branch against the given base
-/// branch, returning its URL.
+/// branch, assigned to the logged-in user, returning its URL.
 pub fn create_pull_request(base: &str, title: &str, body: &str) -> Result<String> {
     run(
         "gh",
         &[
-            "pr", "create", "--base", base, "--title", title, "--body", body,
+            "pr",
+            "create",
+            "--base",
+            base,
+            "--title",
+            title,
+            "--body",
+            body,
+            "--assignee",
+            "@me",
         ],
     )
 }
