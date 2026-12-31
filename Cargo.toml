@@ -5,7 +5,7 @@ edition = "2024"
 license = "MIT"
 publish = false
 repository = "https://github.com/threeal/bumpster"
-rust-version = "1.100"
+rust-version = "1.101"
 description = "Bump tool versions that Dependabot can't, in PRs authored by you"
 
 [dependencies]
